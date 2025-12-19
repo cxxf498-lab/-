@@ -1,0 +1,32 @@
+import { PrismaClient } from '@prisma/client';
+
+/**
+ * Prisma Client Instance
+ * Singleton pattern to ensure only one instance is created
+ */
+const prisma = new PrismaClient({
+  log: process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
+});
+
+/**
+ * Connect to database
+ */
+export const connectDatabase = async (): Promise<void> => {
+  try {
+    await prisma.$connect();
+    console.log('✅ Database connected successfully');
+  } catch (error) {
+    console.error('❌ Database connection failed:', error);
+    process.exit(1);
+  }
+};
+
+/**
+ * Disconnect from database
+ */
+export const disconnectDatabase = async (): Promise<void> => {
+  await prisma.$disconnect();
+  console.log('🔌 Database disconnected');
+};
+
+export default prisma;

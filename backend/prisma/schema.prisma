@@ -1,0 +1,95 @@
+// Prisma Schema - Personal Ledger Database Model
+// Data source: PRD.md - 第四章：数据模型
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider     = "mysql"
+  url          = env("DATABASE_URL")
+  relationMode = "prisma" // 不在数据库层面创建外键，由Prisma管理关联
+}
+
+// ============================================
+// User 表（用户）
+// ============================================
+model User {
+  id        Int      @id @default(autoincrement())
+  phone     String?  @unique @db.VarChar(20)
+  email     String?  @unique @db.VarChar(100)
+  password  String   @db.VarChar(255)
+  nickname  String?  @db.VarChar(50)
+  avatar    String?  @db.VarChar(255)
+  status    Int      @default(1) @db.TinyInt // 0-禁用，1-正常
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // 关联关系（不使用外键，但保留关联定义便于查询）
+  records   Record[]
+
+  @@index([status], map: "idx_status")
+  @@map("users")
+}
+
+// ============================================
+// Category 表（分类）
+// ============================================
+model Category {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(20)
+  type      String   @db.VarChar(10) // 'income' | 'expense'
+  icon      String?  @db.VarChar(20)
+  isSystem  Boolean  @default(false) @map("is_system")
+  userId    Int?     @map("user_id") // NULL 表示系统分类
+  createdAt DateTime @default(now()) @map("created_at")
+
+  // 关联关系
+  records   Record[]
+
+  @@index([type], map: "idx_type")
+  @@index([userId], map: "idx_user")
+  @@index([isSystem], map: "idx_system")
+  @@map("categories")
+}
+
+// ============================================
+// Record 表（账目记录）
+// ============================================
+model Record {
+  id          Int      @id @default(autoincrement())
+  userId      Int      @map("user_id")
+  categoryId  Int      @map("category_id")
+  type        String   @db.VarChar(10) // 'income' | 'expense'
+  amount      Decimal  @db.Decimal(10, 2)
+  note        String?  @db.VarChar(100)
+  recordDate  DateTime @map("record_date") @db.Date
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  // 关联关系
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  // 复合索引（核心查询：用户某时间段的账目）
+  @@index([userId, recordDate], map: "idx_user_date")
+  @@index([categoryId], map: "idx_category")
+  @@index([createdAt], map: "idx_created_at")
+  @@index([type], map: "idx_type")
+  @@index([categoryId, type], map: "idx_category_type") // 优化分类统计查询
+  @@map("records")
+}
+
+// ============================================
+// Admin 表（管理员）
+// ============================================
+model Admin {
+  id        Int      @id @default(autoincrement())
+  username  String   @unique @db.VarChar(50)
+  password  String   @db.VarChar(255)
+  nickname  String?  @db.VarChar(50)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("admins")
+}
